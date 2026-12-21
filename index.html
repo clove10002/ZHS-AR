@@ -191,10 +191,10 @@ function onOrient(e) {
 function addPlayerMesh(id, name, color, hp) {
   if (players[id]) return;
   const group = new THREE.Group();
-  const geo = new THREE.CylinderGeometry(0.25, 0.25, 1.6, 12);
-  const mat = new THREE.MeshStandardMaterial({ color });
+  const geo = new THREE.CylinderGeometry(0.4, 0.4, 1.8, 16);
+  const mat = new THREE.MeshStandardMaterial({ color, emissive: 0x333333, emissiveIntensity: 0.5 });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = 0.8;
+  mesh.position.y = 0.9;
   group.add(mesh);
   // Name tag
   const nameGeo = new THREE.PlaneGeometry(0.8, 0.3);
@@ -319,7 +319,17 @@ function connectSocket() {
       updateHUD();
       if (me.hp <= 0) endGame('You were eliminated.');
     }
-    if (players[targetId]) players[targetId].hp = hp;
+    if (players[targetId]) {
+      players[targetId].hp = hp;
+      // Flash the target capsule white on hit
+      const targetMesh = players[targetId].capsule;
+      const originalColor = targetMesh.material.color.getHex();
+      targetMesh.material.color.setHex(0xffffff);
+      setTimeout(() => {
+        const t = hp / HP_MAX;
+        targetMesh.material.color.setHex(t > 0.5 ? 0x00ff00 : t > 0.25 ? 0xffff00 : 0xff0000);
+      }, 200);
+    }
     updatePlayerMeshes();
     if (shooterId === me.id) showHitMarker();
   });
