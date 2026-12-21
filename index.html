@@ -104,6 +104,7 @@ let raycaster, mouse = new THREE.Vector2(0, 0);
 let aimEnabled = false;
 let canFire = true;
 let ammo = 999;
+let isHost = false;
 let animId;
 
 function initThree() {
@@ -279,6 +280,18 @@ function connectSocket() {
     });
     updateHUD();
     updatePlayersList();
+    // Update lobby UI
+    const lobbyPlayers = document.getElementById('lobby-players');
+    const btnStart = document.getElementById('btn-start');
+    const roomCodeEl = document.getElementById('room-code');
+    if (roomCodeEl) roomCodeEl.textContent = state.room;
+    if (lobbyPlayers) {
+      lobbyPlayers.textContent = state.players.map(p => p.name + ' (' + Math.ceil(p.hp) + ' HP)').join('\n');
+    }
+    if (btnStart) {
+      btnStart.disabled = !isHost;
+      btnStart.textContent = isHost ? 'START MATCH' : 'Waiting for host...';
+    }
   });
   socket.on('playerJoined', (p) => {
     addPlayerMesh(p.id, p.name, p.color, p.hp);
@@ -319,6 +332,7 @@ function hostRoom() {
   document.getElementById('room-code').textContent = code;
   document.getElementById('btn-host').disabled = true;
   document.getElementById('btn-host').textContent = 'Hosting...';
+  isHost = true;
   console.log('Emitting createRoom:', code);
   socket.emit('createRoom', { code, name: me.name || 'Player', color: me.color });
   setTimeout(() => {
