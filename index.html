@@ -226,27 +226,44 @@ function showError(msg) {
 }
 
 function connectSocket() {
-  socket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
+  socket = io(SERVER_URL, {
+    transports: ['polling', 'websocket'],
+    reconnection: true,
+    reconnectionAttempts: 10,
+    reconnectionDelay: 1000,
+    timeout: 10000,
+  });
   socket.on('connect', () => {
     me.id = socket.id;
-    document.getElementById('conn-status').textContent = 'Connected';
-    document.getElementById('conn-status').style.color = '#0f0';
+    const el = document.getElementById('conn-status');
+    el.textContent = 'Connected';
+    el.style.color = '#0f0';
+    console.log('Socket connected:', socket.id);
     me.color = 0xff6600 + Math.floor(Math.random() * 0xffffff);
   });
-  socket.on('disconnect', () => {
-    document.getElementById('conn-status').textContent = 'Disconnected';
-    document.getElementById('conn-status').style.color = '#f00';
-    showError('Lost connection to server');
+  socket.on('disconnect', (reason) => {
+    const el = document.getElementById('conn-status');
+    el.textContent = 'Disconnected: ' + reason;
+    el.style.color = '#f00';
+    console.log('Socket disconnected:', reason);
   });
   socket.on('connect_error', (err) => {
-    document.getElementById('conn-status').textContent = 'Connection Error';
-    document.getElementById('conn-status').style.color = '#f00';
+    const el = document.getElementById('conn-status');
+    el.textContent = 'Connection Error';
+    el.style.color = '#f00';
     showError('Cannot connect to server: ' + (err.message || err));
+    console.error('Socket connect error:', err);
   });
   socket.on('error', (err) => {
     showError('Socket error: ' + (err.message || err));
+    console.error('Socket error:', err);
+  });
+  socket.on('reconnect_attempt', (n) => {
+    console.log('Reconnect attempt:', n);
+    document.getElementById('conn-status').textContent = 'Reconnecting... (' + n + ')';
   });
   socket.on('roomState', (state) => {
+    console.log('Received roomState:', state);
     me.room = state.room;
     for (const id in players) {
       if (players[id].mesh) worldGroup.remove(players[id].mesh);
@@ -263,6 +280,7 @@ function connectSocket() {
     updateHUD();
     updatePlayersList();
   });
+}
   socket.on('playerJoined', (p) => {
     addPlayerMesh(p.id, p.name, p.color, p.hp);
     updatePlayersList();
@@ -301,24 +319,27 @@ function hostRoom() {
   document.getElementById('room-code').textContent = code;
   document.getElementById('btn-host').disabled = true;
   document.getElementById('btn-host').textContent = 'Hosting...';
+  console.log('Emitting createRoom:', code);
   socket.emit('createRoom', { code, name: me.name || 'Player', color: me.color });
   setTimeout(() => {
     document.getElementById('btn-host').disabled = false;
     document.getElementById('btn-host').textContent = 'Host';
-  }, 3000);
+  }, 8000);
 }
 
 function joinRoom() {
   const code = document.getElementById('input-join').value.toUpperCase();
   if (!code) { showError('Enter a 4-letter code'); return; }
   if (!socket || !socket.connected) { showError('Not connected to server'); return; }
+  console.log('Emitting joinRoom:', code);
   document.getElementById('btn-join').disabled = true;
   document.getElementById('btn-join').textContent = 'Joining...';
   socket.emit('joinRoom', { code, name: me.name || 'Player', color: me.color });
   setTimeout(() => {
     document.getElementById('btn-join').disabled = false;
     document.getElementById('btn-join').textContent = 'Join';
-  }, 3000);
+    if (!me.room) showError('Join timed out — check connection status');
+  }, 8000);
 }
 
 function startMatch() {
