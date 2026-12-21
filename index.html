@@ -324,6 +324,11 @@ function connectSocket() {
     if (players[id]) players[id].hp = hp;
     updatePlayerMeshes();
   });
+  socket.on('matchStarted', ({ room }) => {
+    console.log('Match started in room:', room);
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('game-over').classList.add('hidden');
+  });
 }
 
 function hostRoom() {

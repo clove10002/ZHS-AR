@@ -45,6 +45,7 @@ io.on('connection', (socket) => {
     if (!rooms[room]) return;
     for (const id in rooms[room].players) rooms[room].players[id].hp = 500;
     io.to(room).emit('roomState', { room, players: Object.values(rooms[room].players) });
+    io.to(room).emit('matchStarted', { room });
   });
 
   socket.on('shoot', ({ room, targetId }) => {
