@@ -1,0 +1,16 @@
+{
+  "name": "zhs-ar-zone-hot-shot",
+  "version": "1.0.0",
+  "description": "ZHS AR Zone: Hot Shot - Augmented Reality Laser Tag MVP",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.7.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

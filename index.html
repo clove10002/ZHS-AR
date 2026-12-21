@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ZHS AR Zone: Hot Shot</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
+#video-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.85; }
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.hidden { display: none !important; }
+.overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; background: rgba(0,0,0,0.88); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; }
+.modal-box { background: #111; border: 2px solid #ff6600; padding: 24px; border-radius: 16px; width: 90%; max-width: 400px; text-align: center; }
+h1 { font-size: 20px; margin-bottom: 12px; color: #ff6600; text-transform: uppercase; letter-spacing: 2px; }
+p { font-size: 14px; margin-bottom: 16px; line-height: 1.4; color: #ccc; }
+button { background: #ff6600; color: #000; border: none; padding: 14px 28px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; width: 100%; margin-bottom: 10px; }
+button.secondary { background: #333; color: #fff; border: 1px solid #ff6600; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+input { width: 100%; padding: 12px; font-size: 16px; margin-bottom: 12px; border: 1px solid #ff6600; background: #000; color: #fff; border-radius: 6px; text-transform: uppercase; letter-spacing: 2px; text-align: center; }
+#hud { position: fixed; z-index: 5; pointer-events: none; color: #fff; font-family: monospace; }
+#hp-bar { position: absolute; top: 20px; left: 20px; width: 200px; height: 12px; background: #333; border: 2px solid #fff; border-radius: 6px; overflow: hidden; }
+#hp-fill { width: 100%; height: 100%; background: #ff6600; transition: width 0.1s; }
+#hp-text { position: absolute; top: 38px; left: 20px; font-size: 14px; }
+#ammo { position: absolute; bottom: 90px; right: 20px; font-size: 18px; }
+#crosshair { position: fixed; top: 50%; left: 50%; width: 26px; height: 26px; border: 2px solid #ff6600; border-radius: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none; }
+#crosshair::before, #crosshair::after { content: ''; position: absolute; background: #ff6600; }
+#crosshair::before { top: 50%; left: -6px; width: 12px; height: 2px; transform: translateY(-50%); }
+#crosshair::after { left: 50%; top: -6px; width: 2px; height: 12px; transform: translateX(-50%); }
+#fire-btn { position: fixed; bottom: 30px; right: 30px; width: 80px; height: 80px; background: #ff0000; border-radius: 50%; border: 4px solid #fff; z-index: 5; pointer-events: auto; font-size: 10px; color: #fff; display: flex; align-items: center; justify-content: center; flex-direction: column; user-select: none; }
+#fire-btn:active { background: #a00; transform: scale(0.95); }
+#aim-toggle { position: fixed; bottom: 30px; left: 30px; width: 60px; height: 34px; background: #333; border: 2px solid #ff6600; border-radius: 17px; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; z-index: 5; pointer-events: auto; }
+#aim-toggle.active { background: #ff6600; color: #000; }
+#players-list { position: fixed; top: 20px; right: 20px; z-index: 5; pointer-events: none; color: #ff6600; font-size: 14px; text-align: right; }
+</style>
+</head>
+<body>
+
+<video id="video-bg" autoplay playsinline muted></video>
+<canvas id="glcanvas"></canvas>
+
+<div id="crosshair"></div>
+
+<div id="hud">
+  <div id="hp-bar"><div id="hp-fill"></div></div>
+  <div id="hp-text">HP: 500/500</div>
+  <div id="ammo">AMMO: 999</div>
+  <div id="players-list">Players: 1</div>
+</div>
+
+<div id="fire-btn">FIRE</div>
+<div id="aim-toggle">AIM OFF</div>
+
+<div id="safety-modal" class="overlay">
+  <div class="modal-box">
+    <h1>Safety Check</h1>
+    <p>You must be 18 or older to play.</p>
+    <p>Play only in a private indoor space or enclosed yard. Clear the floor. Stay in one spot. Turn left and right only — do not walk or run.</p>
+    <label style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;margin-bottom:16px;"><input type="checkbox" id="safety-agree"> I am 18+ and the space is safe</label>
+    <button id="safety-continue" disabled>Continue</button>
+  </div>
+</div>
+
+<div id="lobby" class="overlay">
+  <div class="modal-box">
+    <h1>Hot Shot Squad</h1>
+    <div id="room-code" style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:16px 0;color:#ff6600;">----</div>
+    <div style="display:flex;gap:8px;">
+      <button id="btn-host" class="secondary">Host</button>
+      <input id="input-join" maxlength="4" placeholder="CODE">
+      <button id="btn-join">Join</button>
+    </div>
+    <div id="lobby-players" style="margin-top:16px;font-size:14px;color:#ccc;">Waiting for players...</div>
+    <button id="btn-start" class="secondary" disabled>START MATCH</button>
+  </div>
+</div>
+
+<div id="game-over" class="overlay hidden">
+  <div class="modal-box">
+    <h1 id="go-title">ROUND OVER</h1>
+    <p id="go-msg"></p>
+    <button id="btn-rematch">REMATCH</button>
+    <button id="btn-lobby" class="secondary">LOBBY</button>
+  </div>
+</div>
+
+<script>
+const SERVER_URL = location.origin !== 'null' ? location.origin : window.location.protocol + '//' + window.location.hostname + ':3000';
+const HP_MAX = 500;
+const DAMAGE = 100;
+const FIRE_COOLDOWN = 500;
+
+let socket = null;
+let me = { id: null, name: 'Player', hp: HP_MAX, room: null, color: 0xff6600 };
+let players = {};
+let scene, camera, renderer, worldGroup, gun, videoTexture, videoEl;
+let raycaster, mouse = new THREE.Vector2(0, 0);
+let aimEnabled = false;
+let canFire = true;
+let ammo = 999;
+let animId;
+
+function initThree() {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 1.6, 0);
+  camera.lookAt(0, 1.6, -1);
+  worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+  const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambient);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+  dir.position.set(5, 10, 5);
+  scene.add(dir);
+  const grid = new THREE.GridHelper(10, 20, 0x444444, 0x222222);
+  grid.position.y = 0.01;
+  worldGroup.add(grid);
+  const gunGeo = new THREE.BoxGeometry(0.12, 0.12, 0.35);
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+  gun = new THREE.Mesh(gunGeo, gunMat);
+  gun.position.set(0.25, -0.18, -0.55);
+  gun.rotation.set(-0.3, 0.1, 0);
+  camera.add(gun);
+  scene.add(camera);
+  const flashGeo = new THREE.SphereGeometry(0.08, 8, 8);
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xff6600 });
+  const flash = new THREE.Mesh(flashGeo, flashMat);
+  flash.position.set(0, 0, -0.7);
+  flash.visible = false;
+  gun.add(flash);
+  gun.userData.flash = flash;
+  raycaster = new THREE.Raycaster();
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('glcanvas'), antialias: true, alpha: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+}
+
+function initCameraBG() {
+  videoEl = document.getElementById('video-bg');
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+    .then(stream => {
+      videoEl.srcObject = stream;
+      videoEl.play();
+      videoTexture = new THREE.VideoTexture(videoEl);
+      videoTexture.minFilter = THREE.LinearFilter;
+      videoTexture.magFilter = THREE.LinearFilter;
+      videoTexture.format = THREE.RGBFormat;
+      const bgGeo = new THREE.PlaneGeometry(2, 2);
+      const bgMat = new THREE.MeshBasicMaterial({ map: videoTexture, depthWrite: false });
+      const bgMesh = new THREE.Mesh(bgGeo, bgMat);
+      bgMesh.position.z = -5;
+      bgMesh.scale.setScalar(5);
+      scene.add(bgMesh);
+    })
+    .catch(err => {
+      scene.background = new THREE.Color(0x111111);
+    });
+}
+
+function initOrientation() {
+  if (window.DeviceOrientationEvent) {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(() => {
+        window.addEventListener('deviceorientationabsolute', onOrient, true);
+        window.addEventListener('deviceorientation', onOrient, true);
+      }).catch(() => {});
+    } else {
+      window.addEventListener('deviceorientationabsolute', onOrient, true);
+      window.addEventListener('deviceorientation', onOrient, true);
+    }
+  }
+}
+
+function onOrient(e) {
+  if (!aimEnabled) return;
+  const alpha = (e.alpha || 0) * Math.PI / 180;
+  const beta = (e.beta || 0) * Math.PI / 180;
+  const gamma = (e.gamma || 0) * Math.PI / 180;
+  const euler = new THREE.Euler(-beta, -alpha, gamma, 'YXZ');
+  worldGroup.quaternion.setFromEuler(euler);
+}
+
+function addPlayerMesh(id, name, color, hp) {
+  if (players[id]) return;
+  const geo = new THREE.CapsuleGeometry(0.15, 0.8, 4, 8);
+  const mat = new THREE.MeshStandardMaterial({ color });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(Math.random() * 4 - 2, 1, Math.random() * -4 - 1);
+  worldGroup.add(mesh);
+  players[id] = { name, hp, color, mesh, meshId: id };
+  updatePlayersList();
+}
+
+function removePlayerMesh(id) {
+  if (!players[id]) return;
+  worldGroup.remove(players[id].mesh);
+  delete players[id];
+  updatePlayersList();
+}
+
+function updatePlayerMeshes() {
+  for (const id in players) {
+    const p = players[id];
+    const t = p.hp / HP_MAX;
+    p.mesh.material.color.setHex(t > 0.5 ? 0xff6600 : t > 0.25 ? 0xffff00 : 0xff0000);
+  }
+}
+
+function updatePlayersList() {
+  const el = document.getElementById('players-list');
+  if (!el) return;
+  el.textContent = 'Players: ' + Object.keys(players).length;
+}
+
+function connectSocket() {
+  socket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
+  socket.on('connect', () => {
+    me.id = socket.id;
+    me.color = 0xff6600 + Math.floor(Math.random() * 0xffffff);
+  });
+  socket.on('roomState', (state) => {
+    me.room = state.room;
+    for (const id in players) {
+      if (players[id].mesh) worldGroup.remove(players[id].mesh);
+    }
+    players = {};
+    state.players.forEach(p => {
+      addPlayerMesh(p.id, p.name, p.color || 0xffffff, p.hp);
+      if (p.id === me.id) {
+        me.name = p.name;
+        me.hp = p.hp;
+        me.color = p.color;
+      }
+    });
+    updateHUD();
+    updatePlayersList();
+  });
+  socket.on('playerJoined', (p) => {
+    addPlayerMesh(p.id, p.name, p.color, p.hp);
+    updatePlayersList();
+  });
+  socket.on('playerLeft', (id) => {
+    removePlayerMesh(id);
+  });
+  socket.on('hit', ({ targetId, shooterId, hp }) => {
+    if (targetId === me.id) {
+      me.hp = hp;
+      updateHUD();
+      if (me.hp <= 0) endGame('You were eliminated.');
+    }
+    if (players[targetId]) players[targetId].hp = hp;
+    updatePlayerMeshes();
+    if (shooterId === me.id) showHitMarker();
+  });
+  socket.on('roundEnd', ({ winnerId, winnerName }) => {
+    if (winnerId === me.id) endGame('You won!');
+    else endGame((winnerName || 'Someone') + ' won.');
+  });
+  socket.on('respawn', ({ id, hp }) => {
+    if (id === me.id) {
+      me.hp = hp;
+      updateHUD();
+      document.getElementById('game-over').classList.add('hidden');
+    }
+    if (players[id]) players[id].hp = hp;
+    updatePlayerMeshes();
+  });
+}
+
+function hostRoom() {
+  const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+  document.getElementById('room-code').textContent = code;
+  socket.emit('createRoom', { code, name: me.name || 'Player', color: me.color });
+}
+
+function joinRoom() {
+  const code = document.getElementById('input-join').value.toUpperCase();
+  if (!code) return;
+  socket.emit('joinRoom', { code, name: me.name || 'Player', color: me.color });
+}
+
+function startMatch() {
+  socket.emit('startMatch', { room: me.room });
+}
+
+function shoot() {
+  if (!canFire || !me.room) return;
+  canFire = false;
+  ammo--;
+  const flash = gun.userData.flash;
+  flash.visible = true;
+  setTimeout(() => flash.visible = false, 60);
+  raycaster.setFromCamera(mouse, camera);
+  const targets = [];
+  for (const id in players) {
+    if (id === me.id) continue;
+    targets.push(players[id].mesh);
+  }
+  const intersects = raycaster.intersectObjects(targets);
+  let hitId = null;
+  if (intersects.length > 0) {
+    const hitMesh = intersects[0].object;
+    for (const id in players) {
+      if (players[id].mesh === hitMesh) { hitId = id; break; }
+    }
+  }
+  socket.emit('shoot', { room: me.room, targetId: hitId });
+  setTimeout(() => canFire = true, FIRE_COOLDOWN);
+  updateHUD();
+}
+
+function showHitMarker() {
+  const ch = document.getElementById('crosshair');
+  ch.style.borderColor = '#ff0';
+  setTimeout(() => ch.style.borderColor = '#ff6600', 150);
+}
+
+function updateHUD() {
+  const pct = Math.max(0, (me.hp / HP_MAX) * 100);
+  document.getElementById('hp-fill').style.width = pct + '%';
+  document.getElementById('hp-text').textContent = 'HP: ' + Math.ceil(me.hp) + '/' + HP_MAX;
+  document.getElementById('ammo').textContent = 'AMMO: ' + ammo;
+}
+
+function endGame(msg) {
+  document.getElementById('go-msg').textContent = msg;
+  document.getElementById('game-over').classList.remove('hidden');
+}
+
+document.getElementById('safety-agree').addEventListener('change', (e) => {
+  document.getElementById('safety-continue').disabled = !e.target.checked;
+});
+document.getElementById('safety-continue').addEventListener('click', () => {
+  document.getElementById('safety-modal').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+});
+const aimBtn = document.getElementById('aim-toggle');
+aimBtn.addEventListener('click', () => {
+  aimEnabled = !aimEnabled;
+  aimBtn.textContent = aimEnabled ? 'AIM ON' : 'AIM OFF';
+  aimBtn.classList.toggle('active', aimEnabled);
+});
+document.getElementById('fire-btn').addEventListener('click', shoot);
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#fire-btn') || e.target.closest('.overlay')) return;
+  if (document.getElementById('lobby').classList.contains('hidden') && document.getElementById('game-over').classList.contains('hidden')) {
+    shoot();
+  }
+});
+document.getElementById('btn-host').addEventListener('click', () => {
+  document.getElementById('btn-host').disabled = true;
+  hostRoom();
+});
+document.getElementById('btn-join').addEventListener('click', joinRoom);
+document.getElementById('input-join').addEventListener('keypress', (e) => { if (e.key === 'Enter') joinRoom(); });
+document.getElementById('btn-start').addEventListener('click', startMatch);
+document.getElementById('btn-rematch').addEventListener('click', () => {
+  document.getElementById('game-over').classList.add('hidden');
+  socket.emit('respawnRequest', { room: me.room });
+});
+document.getElementById('btn-lobby').addEventListener('click', () => {
+  document.getElementById('game-over').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  initThree();
+  initCameraBG();
+  initOrientation();
+  connectSocket();
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    if (videoTexture) videoTexture.needsUpdate = true;
+    updatePlayerMeshes();
+    renderer.render(scene, camera);
+  }
+  animate();
+  if (navigator.wakeLock) {
+    navigator.wakeLock.request('screen').catch(() => {});
+  }
+});
+</script>
+</body>
+</html>
