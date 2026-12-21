@@ -183,18 +183,29 @@ function onOrient(e) {
   const alpha = (e.alpha || 0) * Math.PI / 180;
   const beta = (e.beta || 0) * Math.PI / 180;
   const gamma = (e.gamma || 0) * Math.PI / 180;
-  const euler = new THREE.Euler(-beta, -alpha, gamma, 'YXZ');
-  worldGroup.quaternion.setFromEuler(euler);
+  // Rotate camera so raycaster follows aim direction
+  camera.rotation.set(-beta, -alpha, gamma, 'YXZ');
+  camera.updateMatrixWorld();
 }
 
 function addPlayerMesh(id, name, color, hp) {
   if (players[id]) return;
-  const geo = new THREE.CylinderGeometry(0.15, 0.15, 0.8, 8);
+  const group = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(0.25, 0.25, 1.6, 12);
   const mat = new THREE.MeshStandardMaterial({ color });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(Math.random() * 4 - 2, 1, Math.random() * -4 - 1);
-  worldGroup.add(mesh);
-  players[id] = { name, hp, color, mesh, meshId: id };
+  mesh.position.y = 0.8;
+  group.add(mesh);
+  // Name tag
+  const nameGeo = new THREE.PlaneGeometry(0.8, 0.3);
+  const nameMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const nameMesh = new THREE.Mesh(nameGeo, nameMat);
+  nameMesh.position.set(0, 1.8, 0);
+  nameMesh.lookAt(camera.position);
+  group.add(nameMesh);
+  group.position.set(Math.random() * 6 - 3, 0, Math.random() * -6 - 2);
+  worldGroup.add(group);
+  players[id] = { name, hp, color, mesh: group, capsule: mesh, nameMesh, meshId: id };
   updatePlayersList();
 }
 
@@ -209,7 +220,8 @@ function updatePlayerMeshes() {
   for (const id in players) {
     const p = players[id];
     const t = p.hp / HP_MAX;
-    p.mesh.material.color.setHex(t > 0.5 ? 0xff6600 : t > 0.25 ? 0xffff00 : 0xff0000);
+    p.capsule.material.color.setHex(t > 0.5 ? 0xff6600 : t > 0.25 ? 0xffff00 : 0xff0000);
+    if (p.nameMesh) p.nameMesh.lookAt(camera.position);
   }
 }
 
