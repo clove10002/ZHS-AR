@@ -122,17 +122,62 @@ function initThree() {
   const grid = new THREE.GridHelper(10, 20, 0x444444, 0x222222);
   grid.position.y = 0.01;
   worldGroup.add(grid);
-  const gunGeo = new THREE.BoxGeometry(0.12, 0.12, 0.35);
-  const gunMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
-  gun = new THREE.Mesh(gunGeo, gunMat);
-  gun.position.set(0.25, -0.18, -0.55);
-  gun.rotation.set(-0.3, 0.1, 0);
+
+  // Build a procedural 3D pistol from basic geometries
+  const gun = new THREE.Group();
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6, metalness: 0.8 });
+  const lightMetal = new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.5, metalness: 0.9 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 });
+
+  // Barrel
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 12), darkMetal);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0, -0.3);
+  gun.add(barrel);
+
+  // Slide
+  const slide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.55), lightMetal);
+  slide.position.set(0, 0.06, -0.32);
+  gun.add(slide);
+
+  // Frame
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.5), darkMetal);
+  frame.position.set(0, -0.04, -0.2);
+  gun.add(frame);
+
+  // Grip
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.22), black);
+  grip.position.set(0, -0.24, 0.08);
+  grip.rotation.x = 0.2;
+  gun.add(grip);
+
+  // Trigger guard
+  const triggerGuard = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.02, 8, 16), lightMetal);
+  triggerGuard.rotation.x = Math.PI / 2;
+  triggerGuard.position.set(0, -0.12, 0.02);
+  gun.add(triggerGuard);
+
+  // Front sight
+  const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.04), lightMetal);
+  frontSight.position.set(0, 0.13, -0.58);
+  gun.add(frontSight);
+
+  // Rear sight
+  const rearSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.04), lightMetal);
+  rearSight.position.set(0, 0.13, -0.1);
+  gun.add(rearSight);
+
+  gun.position.set(0.28, -0.22, -0.6);
+  gun.rotation.set(-0.25, 0.05, 0);
+  gun.scale.setScalar(0.9);
   camera.add(gun);
   scene.add(camera);
-  const flashGeo = new THREE.SphereGeometry(0.08, 8, 8);
+
+  // Muzzle flash
+  const flashGeo = new THREE.SphereGeometry(0.06, 8, 8);
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xff6600 });
   const flash = new THREE.Mesh(flashGeo, flashMat);
-  flash.position.set(0, 0, -0.7);
+  flash.position.set(0, 0, -0.75);
   flash.visible = false;
   gun.add(flash);
   gun.userData.flash = flash;
