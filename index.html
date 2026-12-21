@@ -184,7 +184,7 @@ function onOrient(e) {
 
 function addPlayerMesh(id, name, color, hp) {
   if (players[id]) return;
-  const geo = new THREE.CapsuleGeometry(0.15, 0.8, 4, 8);
+  const geo = new THREE.CylinderGeometry(0.15, 0.15, 0.8, 8);
   const mat = new THREE.MeshStandardMaterial({ color });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(Math.random() * 4 - 2, 1, Math.random() * -4 - 1);
