@@ -296,15 +296,29 @@ function connectSocket() {
 }
 
 function hostRoom() {
+  if (!socket || !socket.connected) { showError('Not connected to server'); return; }
   const code = Math.random().toString(36).substring(2, 6).toUpperCase();
   document.getElementById('room-code').textContent = code;
+  document.getElementById('btn-host').disabled = true;
+  document.getElementById('btn-host').textContent = 'Hosting...';
   socket.emit('createRoom', { code, name: me.name || 'Player', color: me.color });
+  setTimeout(() => {
+    document.getElementById('btn-host').disabled = false;
+    document.getElementById('btn-host').textContent = 'Host';
+  }, 3000);
 }
 
 function joinRoom() {
   const code = document.getElementById('input-join').value.toUpperCase();
-  if (!code) return;
+  if (!code) { showError('Enter a 4-letter code'); return; }
+  if (!socket || !socket.connected) { showError('Not connected to server'); return; }
+  document.getElementById('btn-join').disabled = true;
+  document.getElementById('btn-join').textContent = 'Joining...';
   socket.emit('joinRoom', { code, name: me.name || 'Player', color: me.color });
+  setTimeout(() => {
+    document.getElementById('btn-join').disabled = false;
+    document.getElementById('btn-join').textContent = 'Join';
+  }, 3000);
 }
 
 function startMatch() {
