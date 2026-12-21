@@ -357,7 +357,11 @@ function joinRoom() {
 }
 
 function startMatch() {
+  if (!me.room) { showError('No room'); return; }
+  console.log('Emitting startMatch:', me.room);
   socket.emit('startMatch', { room: me.room });
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('game-over').classList.add('hidden');
 }
 
 function shoot() {
