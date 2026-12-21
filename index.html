@@ -280,7 +280,6 @@ function connectSocket() {
     updateHUD();
     updatePlayersList();
   });
-}
   socket.on('playerJoined', (p) => {
     addPlayerMesh(p.id, p.name, p.color, p.hp);
     updatePlayersList();
@@ -289,6 +288,7 @@ function connectSocket() {
     removePlayerMesh(id);
   });
   socket.on('hit', ({ targetId, shooterId, hp }) => {
+    console.log('Received hit:', targetId, shooterId, hp);
     if (targetId === me.id) {
       me.hp = hp;
       updateHUD();
